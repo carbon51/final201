@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shift Point | Overrun</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121416;color:#fafafa;font:1rem/1.5 Arial,sans-serif}main{width:min(92%,760px);margin:4vh auto}a{color:white}h1{font:bold italic clamp(3rem,10vw,6rem)/1 Arial;letter-spacing:-.07em;margin:4vh 0 1rem}select,button{font:bold 1rem Arial;border:0;padding:1rem;border-radius:5px}select{width:100%;background:#282c30;color:white}button{cursor:pointer}#shift{flex:1;background:#ff542e;color:#121416}section{display:flex;gap:12px;justify-content:space-between}strong{display:block;font:bold clamp(1.6rem,6vw,3rem) monospace;color:white}article{padding:24px 0;color:#bcc1c5}#tach,.road{background:#363b40;position:relative;height:24px;margin:16px 0}#tach:before{content:'';position:absolute;inset:0 5% 0 15%;background:linear-gradient(to right,transparent 87.5%,#7af5a8 87.5%)}#needle{width:5px;height:36px;background:white;position:absolute;top:-6px;left:0}.road{height:68px;background:repeating-linear-gradient(90deg,#91999f 0 16px,transparent 16px 30px) center/100% 2px no-repeat,#292d30;border-right:8px dashed white}i{position:absolute;width:34px;height:15px;top:8px;background:linear-gradient(90deg,#ff542e 24%,#151515 25% 35%,#ff542e 36% 60%,#151515 61% 72%,#ff542e 73%);border-radius:3px 7px 7px 3px}#ghost{top:44px;filter:grayscale(1) brightness(2)}#msg{color:#91ffb8;min-height:3em}small{font-size:.9rem;color:#bbc1c5}</style></head>
+<body><main><a href="index.html">Back to Overrun</a><h1>Shift Point</h1>
+<p>Race the <span id="target">12</span>-second ghost over a quarter mile. Launch, then tap Shift or press Space as the needle hits green. Hold a gear too long and you’ll hit the limiter.</p>
+<label for="car">Choose your car</label><select id="car"><option>Porsche Carrera GT</option><option>Honda S2000</option><option>Ford GT</option></select>
+<article><section><div>Gear<strong id="gear">1</strong></div><div>MPH<strong id="mph">0</strong></div><div>Seconds<strong id="time">0.00</strong></div></section>
+<div id="tach"><div id="needle"></div></div><section><span id="rpm">Idle</span><span id="best"></span></section></article>
+<div class="road"><i id="player"></i><i id="ghost"></i></div><p id="msg" role="status">Ready to launch</p>
+<section><button id="shift">Launch</button><button id="reset">Reset</button></section><p><small>Simulated performance. Personal bests are saved per car on this device.</small></p></main>
+<script>
+const el=id=>document.getElementById(id), car=el('car'),shift=el('shift');
+let goal,g,v,d,t,delay,running,previous,limits,power,red,key,best;
+function draw(){
+ el('gear').textContent=g+1;el('time').textContent=t.toFixed(2);el('mph').textContent=Math.round(v*2.237);
+ el('needle').style.left=Math.min(99,v/limits[g]*100)+'%';
+ el('rpm').textContent=Math.max(900,Math.round(red*v/limits[g]))+' RPM';
+ for(const [id,f] of [['player',d/402.336],['ghost',t/goal]])el(id).style.left='calc((100% - 34px) * '+Math.min(1,f)+')';
+ el('best').textContent='Best '+(best?best.toFixed(2)+' s':'—')
+}
+function reset(){
+ goal=car.selectedIndex===1?14.5:12;el('target').textContent=goal;running=false;g=v=d=t=delay=0;
+ [limits,power,red]=[[[22,34,46,59,73,91],9.4,8400],[[17,27,38,49,60,71],6.3,9000],[[27,42,56,70,83,94],9,6500]][car.selectedIndex];
+ key='overrun2-'+car.selectedIndex;best=0;try{best=Number(localStorage.getItem(key))}catch{}
+ shift.textContent='Launch';el('msg').textContent='Ready to launch';draw()
+}
+function act(){
+ if(!running){if(d)reset();running=true;previous=performance.now();shift.textContent='Shift';el('msg').textContent='Go!';return}
+ if(delay>0||g===5)return;
+ let ratio=v/limits[g];delay=ratio<.85?.55:ratio<=.95?.09:.35;
+ el('msg').textContent=ratio<.85?'Early shift':ratio<=.95?'Perfect shift!':'Late shift';g++;draw()
+}
+function frame(now){
+ if(running){
+ let dt=Math.max(0,(now-previous)/1000);previous=now;
+ while(dt>0&&running){
+ let h=Math.min(.005,dt);dt-=h;delay-=h;
+ if(delay<=0)v=Math.min(limits[g],v+h*power*(1-.125*g)*(.58+.42*v/limits[g]));
+ if(v===limits[g]&&g<5)el('msg').textContent='Limiter! Shift now';
+ d+=v*h;t+=h;
+ if(d>=402.336){running=false;t-=(d-402.336)/v;let record=!best||t<best;
+ if(record){best=t;try{localStorage.setItem(key,best)}catch{}}
+ el('msg').textContent=(t<goal?'You beat the ghost! ':'Ghost wins. ')+(record?'Personal best! ':'')+t.toFixed(2)+' seconds';
+ shift.textContent='Race again'}
+ }draw()}
+ requestAnimationFrame(frame)
+}
+el('reset').onclick=reset;shift.onclick=act;
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target!==car){e.preventDefault();if(!e.repeat)act()}});
+car.onchange=()=>{reset();shift.focus()};reset();requestAnimationFrame(frame)
+</script></body></html>
